@@ -7,10 +7,16 @@ import { GroupModel } from '../infrastructure/database/models/group.model';
  */
 export const createGroup = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    // 🔄 DESTRUCTURACIÓN EXTENDIDA: Capturamos absolutamente TODO lo que envía tu FormArray de Angular
     const { name, grade, educationalLevel, shift, teacherId, academicCycleId, studentIds } = req.body;
 
     console.log('📥 [Backend GroupController]: Payload recibido desde Angular:', req.body);
+
+    // 🔐 ESCUDO TS: Validamos y extraemos el tenantId de forma segura
+    const tenantId = req.tenantId ? req.tenantId.toString() : null;
+    if (!tenantId) {
+      res.status(400).json({ success: false, message: 'No se pudo identificar la escuela del usuario activo.' });
+      return;
+    }
 
     // Guardamos en MongoDB pasando todos los campos obligatorios que exige el validador
     const newGroup = await GroupModel.create({
@@ -18,10 +24,10 @@ export const createGroup = async (req: Request, res: Response, next: NextFunctio
       grade,
       educationalLevel,
       shift,
-      teacherId,
+      teacherId: teacherId || null,
       academicCycleId,
       studentIds: studentIds || [],
-      tenantId: req.tenantId // 🏫 Inyección automática del ID del plantel del administrador logueado
+      tenantId: tenantId // 🏫 Asignación limpia y segura en Mongoose
     });
 
     res.status(201).json({
@@ -40,8 +46,10 @@ export const createGroup = async (req: Request, res: Response, next: NextFunctio
  */
 export const getGroups = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    // El plugin multi-tenant interceptará la consulta y filtrará por req.tenantId
-    const groups = await GroupModel.find({}, null, { tenantId: req.tenantId })
+    const tenantId = req.tenantId ? req.tenantId.toString() : null;
+
+    // El plugin multi-tenant interceptará la consulta y filtrará por el tenantId provisto en las opciones
+    const groups = await GroupModel.find({}, null, { tenantId })
       .populate('teacherId', 'name lastName email') // Trae los datos limpios del profesor titular
       .populate('studentIds', 'name lastName email'); // Trae el padrón completo de alumnos inscritos
 
@@ -62,8 +70,9 @@ export const getGroups = async (req: Request, res: Response, next: NextFunction)
 export const getGroupById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { id } = req.params;
+    const tenantId = req.tenantId ? req.tenantId.toString() : null;
 
-    const group = await GroupModel.findOne({ _id: id }, null, { tenantId: req.tenantId })
+    const group = await GroupModel.findOne({ _id: id }, null, { tenantId })
       .populate('teacherId', 'name lastName email')
       .populate('studentIds', 'name lastName email');
 
@@ -86,11 +95,12 @@ export const updateGroup = async (req: Request, res: Response, next: NextFunctio
   try {
     const { id } = req.params;
     const { name, grade, educationalLevel, shift, teacherId, academicCycleId, studentIds } = req.body;
+    const tenantId = req.tenantId ? req.tenantId.toString() : null;
 
     const updatedGroup = await GroupModel.findOneAndUpdate(
       { _id: id },
       { name, grade, educationalLevel, shift, teacherId, academicCycleId, studentIds },
-      { new: true, runValidators: true, tenantId: req.tenantId }
+      { new: true, runValidators: true, tenantId }
     );
 
     if (!updatedGroup) {
@@ -115,8 +125,9 @@ export const updateGroup = async (req: Request, res: Response, next: NextFunctio
 export const deleteGroup = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { id } = req.params;
+    const tenantId = req.tenantId ? req.tenantId.toString() : null;
 
-    const deletedGroup = await GroupModel.findOneAndDelete({ _id: id }, { tenantId: req.tenantId });
+    const deletedGroup = await GroupModel.findOneAndDelete({ _id: id }, { tenantId });
     if (!deletedGroup) {
       res.status(404).json({ success: false, message: 'Grupo no encontrado o no pertenece a este plantel.' });
       return;
