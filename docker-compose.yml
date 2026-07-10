@@ -1,0 +1,35 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: asistencia_backend_dev
+    ports:
+      - "${PORT}:${PORT}"
+    volumes:
+      - .:/usr/src/app
+      - /usr/src/app/node_modules
+    environment:
+      - NODE_ENV=development
+      - PORT=${PORT}
+      - DB_CNNLocal=${DB_CNNLocal} # <-- Cambiado aquí
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
+      - CORS_ORIGIN=${CORS_ORIGIN}
+    depends_on:
+      - mongodb
+
+  mongodb:
+    image: mongo:6.0
+    container_name: asistencia_mongo_dev
+    ports:
+      - "27017:27017"
+    environment:
+      # Configuramos Mongo para que use tu usuario y contraseña exactos
+      - MONGO_INITDB_ROOT_USERNAME=CocHis20850504
+      - MONGO_INITDB_ROOT_PASSWORD=BNwzHwHvMJgDBlxZpFXNms6fxV5FH4SrMg8pTizF79kUVaWyCJzopFgZ5sO9SXshepzWvR_njHsFCHIOkGS1H5w
+    volumes:
+      - mongo_data:/data/db
+
+volumes:
+  mongo_data:
